@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nowhere — Interactive atlas</title>
+    <meta name="description" content="Explore the world on an interactive map. Hover a country to preview it, click to learn more, or let it get you lost." />
+    <meta name="theme-color" content="#0b0e13" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Start downloading the map data while the JavaScript is still loading -->
+    <link rel="preload" href="/data/countries.json" as="fetch" crossorigin />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

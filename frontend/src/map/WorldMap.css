@@ -1,0 +1,18 @@
+.world-map {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.countries {
+  fill: var(--land);
+  stroke: var(--border);
+  stroke-width: 0.68;
+}
+
+.countries path {
+  /* keeps borders hairline-thin at any zoom instead of scaling with the map */
+  vector-effect: non-scaling-stroke;
+}
