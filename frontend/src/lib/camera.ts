@@ -1,5 +1,6 @@
 // Pure camera maths — no React, no DOM — so every rule here can be unit tested.
 // Map units: x = longitude × 10, y = −latitude × 10, so the world is 3600 × 1800.
+import type { Box } from '../types/country'
 
 export const WORLD_WIDTH = 3600
 const HALF_WIDTH = WORLD_WIDTH / 2
@@ -72,6 +73,12 @@ export function screenToWorld(camera: Camera, point: Point, viewport: Viewport):
   }
 }
 
+// Same as screenToWorld, but folded back into the real world, so a click on a wrapped copy finds the original country.
+export function mapPointAt(camera: Camera, point: Point, viewport: Viewport): Point {
+  const p = screenToWorld(camera, point, viewport)
+  return { x: wrap(p.x), y: p.y }
+}
+
 // Drag semantics: moving the pointer right by dx pulls the map right, so the camera moves left.
 export function panBy(camera: Camera, dx: number, dy: number, viewport: Viewport): Camera {
   const scale = scaleOf(camera, viewport)
@@ -91,6 +98,22 @@ export function zoomAt(camera: Camera, factor: number, point: Point, viewport: V
     },
     viewport,
   )
+}
+
+// Frames a country: centred, filling ~46% of the width or ~42% of the height, whichever is tighter.
+export function cameraForBox(box: Box, viewport: Viewport): Camera {
+  const mobile = viewport.width <= MOBILE_MAX_WIDTH
+  const base = baseScale(viewport)
+  const fitWidth = (viewport.width * 0.46) / box.width
+  const fitHeight = (viewport.height * (mobile ? 0.32 : 0.42)) / box.height
+  const zoom = clamp(Math.min(fitWidth, fitHeight) / base, 1.2, 9) // 1.2 so huge countries still feel "arrived at"
+  // On phones the card covers the bottom of the screen, so lift the country a little.
+  const lift = mobile && viewport.height > 480 ? Math.min(65, viewport.height * 0.06) : 0
+  return {
+    x: box.x + box.width / 2,
+    y: box.y + box.height / 2 + lift / (zoom * base),
+    zoom,
+  }
 }
 
 // The one SVG attribute the whole camera boils down to.

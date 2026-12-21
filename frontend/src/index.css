@@ -14,15 +14,20 @@
 :root {
   --bg: #0b0e13;
   --text: #f6f5f1;
+  --text-muted: #adb4be;
   --land: #272e38;
   --land-hover: #495869;
   --border: #555f6c;
+  --grid: #171d25;
   --panel: #141922f7;
+  --panel-hover: #26303d;
   --line: 1px solid #ffffff27;
   --accent: #ff7956;
+  --accent-border: #ffad92;
   --pad: clamp(16px, 2.6vw, 46px);
   --font-ui: Inter, system-ui, sans-serif;
   --font-display: Fraunces, Georgia, serif;
+  --font-mono: ui-monospace, 'SF Mono', Consolas, monospace;
 }
 
 *,
@@ -39,15 +44,46 @@ body {
   overflow: hidden;
 }
 
+/* Darkens the top and bottom edges so the world fades into the unknown; never blocks the map. */
+main::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(#050608ac, transparent 19%, transparent 81%, #050608a6);
+}
+
+/* Shared look for everything that floats over the map. */
+.panel {
+  background: var(--panel);
+  border: var(--line);
+  color: inherit;
+  box-shadow: 0 6px 24px #0002;
+}
+
 .status {
   position: fixed;
   bottom: var(--pad);
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  font: 12px monospace;
+  font: 12px var(--font-mono);
   letter-spacing: 1px;
   color: #c6c6c6;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

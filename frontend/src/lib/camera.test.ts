@@ -4,9 +4,12 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   baseScale,
+  cameraForBox,
   clampY,
   interpolate,
+  mapPointAt,
   panBy,
+  scaleOf,
   screenToWorld,
   wrap,
   zoomAt,
@@ -115,5 +118,49 @@ describe('interpolate', () => {
   it('arrives exactly at the target', () => {
     const target: Camera = { x: 310, y: -300, zoom: 4 }
     expect(interpolate(HOME, target, 1)).toEqual(target)
+  })
+})
+
+describe('mapPointAt', () => {
+  it('folds a click on the right-hand copy back onto the real world', () => {
+    // Camera just west of the 180° line, so the right half of the screen shows the copy of Alaska.
+    const camera: Camera = { x: 1750, y: -600, zoom: 2 }
+    const rightSide = { x: desktop.width - 100, y: desktop.height / 2 }
+    const raw = screenToWorld(camera, rightSide, desktop)
+    expect(raw.x).toBeGreaterThan(1800) // past the edge of the real world…
+    const point = mapPointAt(camera, rightSide, desktop)
+    expect(point.x).toBeCloseTo(raw.x - 3600) // …so it folds back to the Alaska side
+    expect(point.y).toBeCloseTo(raw.y)
+  })
+})
+
+describe('cameraForBox', () => {
+  const egypt = { x: 246.9, y: -316.6, width: 122.1, height: 96.7 }
+  const vatican = { x: 124.4, y: -419.1, width: 0.1, height: 0.1 }
+  const russia = { x: -1800, y: -818, width: 3600, height: 400 }
+
+  it('centres the country on desktop', () => {
+    const camera = cameraForBox(egypt, desktop)
+    expect(camera.x).toBeCloseTo(egypt.x + egypt.width / 2)
+    expect(camera.y).toBeCloseTo(egypt.y + egypt.height / 2)
+  })
+
+  it('makes the country fit comfortably on screen', () => {
+    const camera = cameraForBox(egypt, desktop)
+    const scale = scaleOf(camera, desktop)
+    expect(egypt.width * scale).toBeLessThanOrEqual(desktop.width * 0.46 + 1e-6)
+    expect(egypt.height * scale).toBeLessThanOrEqual(desktop.height * 0.42 + 1e-6)
+  })
+
+  it('caps the zoom for tiny and huge countries', () => {
+    expect(cameraForBox(vatican, desktop).zoom).toBe(9)
+    expect(cameraForBox(russia, desktop).zoom).toBe(1.2)
+  })
+
+  it('lifts the country above the card on phones', () => {
+    const camera = cameraForBox(egypt, phone)
+    const centre = egypt.y + egypt.height / 2
+    // Camera looks slightly below the country, so the country appears above the middle of the screen.
+    expect(camera.y).toBeGreaterThan(centre)
   })
 })

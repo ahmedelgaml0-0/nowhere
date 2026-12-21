@@ -14,5 +14,7 @@ export interface Country {
   area: number // km²
   languages: string
   path: string // SVG path, already projected
-  box: Box // pre-computed bounds, so the camera can fly to a country without measuring it
+  // Framing box for the camera: the main landmass only (mainland France, the lower 48 US states),
+  // so flying to a country shows what people expect. Not a full bounding box — don't hit test with it.
+  box: Box
 }

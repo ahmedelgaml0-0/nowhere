@@ -12,6 +12,10 @@
   outline: none;
 }
 
+.world-map.is-over {
+  cursor: pointer;
+}
+
 .world-map:active {
   cursor: grabbing;
 }
@@ -21,13 +25,38 @@
   outline-offset: -2px;
 }
 
+.grid {
+  fill: none;
+  stroke: var(--grid);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
 .countries {
   fill: var(--land);
   stroke: var(--border);
   stroke-width: 0.68;
 }
 
-.countries path {
-  /* keeps borders hairline-thin at any zoom instead of scaling with the map */
+/* keeps borders hairline-thin at any zoom instead of scaling with the map */
+.countries path,
+.highlight {
   vector-effect: non-scaling-stroke;
+}
+
+.highlight {
+  pointer-events: none;
+  animation: fade-in 0.16s ease-out;
+}
+
+.highlight.hovered {
+  fill: var(--land-hover);
+  stroke: var(--border);
+  stroke-width: 0.68;
+}
+
+.highlight.selected {
+  fill: var(--accent);
+  stroke: var(--accent-border);
+  stroke-width: 1;
 }
