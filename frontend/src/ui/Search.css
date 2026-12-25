@@ -1,0 +1,96 @@
+.search-button {
+  position: fixed;
+  z-index: 2;
+  top: var(--pad);
+  right: var(--pad);
+  display: grid;
+  place-items: center;
+  /* a full-size touch target around a small, faint icon */
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 0.3s;
+}
+
+.search-button:hover,
+.search-button:focus-visible {
+  opacity: 1;
+}
+
+.search-button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.search-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.search {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: min(22dvh, 190px) 16px 16px;
+  border: 0;
+  color: var(--text);
+  /* dims the map without hiding it */
+  background: #050608a6;
+}
+
+.search[open] {
+  animation: fade-in 0.2s ease-out;
+}
+
+.search::backdrop {
+  background: none;
+}
+
+.search-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(420px, 100%);
+  margin: 0 auto;
+}
+
+.search-home {
+  height: 44px;
+  margin-top: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--text);
+  font: 13px var(--font-ui);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.search-home:hover {
+  background: var(--panel-hover);
+}
+
+.search-home:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+/* Phones: sit higher, so the keyboard doesn't cover the results. */
+@media (max-width: 760px), (max-height: 520px) {
+  .search {
+    padding-top: 76px;
+  }
+}

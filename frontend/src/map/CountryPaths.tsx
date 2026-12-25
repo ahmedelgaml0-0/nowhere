@@ -5,7 +5,7 @@ interface Props {
   countries: Country[]
 }
 
-// memo: 238 heavy paths should render once, not every time the parent's state changes.
+// memo: over 200 heavy paths should render once, not every time the parent's state changes.
 export const CountryPaths = memo(function CountryPaths({ countries }: Props) {
   return (
     <g className="countries">

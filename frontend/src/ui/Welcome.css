@@ -1,0 +1,123 @@
+.welcome {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  overflow-y: auto;
+  outline: none;
+  color: var(--text);
+  /* the world stays faintly visible behind, waiting */
+  background: radial-gradient(ellipse at center, #0b0e13e6, #050608f5);
+  opacity: 0;
+  pointer-events: none;
+  /* allow-discrete keeps the dialog on screen until its fade-out has finished */
+  transition:
+    opacity 0.6s ease-out,
+    display 0.6s allow-discrete,
+    overlay 0.6s allow-discrete;
+}
+
+.welcome[open] {
+  display: grid;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@starting-style {
+  .welcome[open] {
+    opacity: 0;
+  }
+}
+
+.welcome::backdrop {
+  background: none;
+}
+
+.welcome-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(420px, 100%);
+  margin: auto;
+  text-align: center;
+}
+
+.welcome .logo {
+  width: 68px;
+  height: 68px;
+}
+
+.welcome h1 {
+  margin: 20px 0 10px;
+  font: 44px/1.1 var(--font-display);
+  white-space: nowrap;
+}
+
+.welcome p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.welcome .picker {
+  margin: 28px 0 14px;
+}
+
+.welcome .picker p {
+  margin: auto;
+}
+
+.welcome-skip {
+  height: 46px;
+  padding: 0 19px;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: inherit;
+  font: 15px var(--font-ui);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.welcome-skip:hover {
+  background: var(--panel-hover);
+}
+
+.welcome-skip:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.welcome small {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .welcome h1 {
+    font-size: 34px;
+  }
+}
+
+/* Phones held sideways: drop the logo so the list still fits. */
+@media (max-height: 520px) {
+  .welcome .logo {
+    display: none;
+  }
+
+  .welcome h1 {
+    margin-top: 0;
+    font-size: 28px;
+  }
+
+  .welcome .picker {
+    margin-top: 14px;
+  }
+}

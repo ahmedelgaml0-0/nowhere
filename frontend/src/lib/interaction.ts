@@ -9,6 +9,20 @@ export function isClick(start: Point, end: Point): boolean {
   return Math.hypot(end.x - start.x, end.y - start.y) < CLICK_TOLERANCE
 }
 
+// Touch has no right button; holding this long is the touch version of a right-click.
+export const LONG_PRESS_MS = 500
+
+interface Press {
+  pointerType: string
+  button: number
+  ctrlKey: boolean
+}
+
+// Right button, or Ctrl+click (how Mac users right-click). These open the menu-style action, never a drag or a click.
+export function isSecondaryPress({ pointerType, button, ctrlKey }: Press): boolean {
+  return pointerType === 'mouse' && (button !== 0 || ctrlKey)
+}
+
 // Cheap rectangle check that rules out almost every country before the expensive shape test.
 export function boxContains(box: Box, p: Point): boolean {
   return p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height

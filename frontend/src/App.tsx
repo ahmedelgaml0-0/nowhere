@@ -1,18 +1,29 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getCountries } from './data/getCountries'
 import { cameraForBox, type Point } from './lib/camera'
+import { loadHome, saveHome } from './lib/homeCountry'
 import { tooltipPosition } from './lib/interaction'
 import { WorldMap } from './map/WorldMap'
 import { useCamera } from './map/useCamera'
+import { useIntro } from './map/useIntro'
 import type { Country } from './types/country'
+import { Brand } from './ui/Brand'
 import { CountryCard } from './ui/CountryCard'
 import { HoverTip } from './ui/HoverTip'
+import { Search } from './ui/Search'
+import { Welcome } from './ui/Welcome'
 
 export default function App() {
   const [countries, setCountries] = useState<Country[]>([])
   const [error, setError] = useState(false)
   const [hovered, setHovered] = useState<Country | null>(null)
   const [selected, setSelected] = useState<Country | null>(null)
+  // Mid-flight the country stays lit without its card: arriving, the card waits for landing; leaving, the light fades.
+  const [journey, setJourney] = useState<'arriving' | 'leaving' | null>(null)
+  const [initialHome] = useState(loadHome)
+  const [welcoming, setWelcoming] = useState(initialHome === undefined)
+  const [welcomeCount, setWelcomeCount] = useState(0) // a new key each time, so reopening starts fresh
+  const trip = useRef(0)
   const tipRef = useRef<HTMLDivElement>(null)
   const tipPoint = useRef<Point | null>(null)
   // Lives in App, not WorldMap: buttons, search and "Get me lost" will all need to move the camera.
@@ -53,9 +64,11 @@ export default function App() {
     [placeTip],
   )
 
+  // Left click or tap: open the country's card.
   const handleSelect = useCallback(
     (country: Country | null) => {
       setHovered(null)
+      setJourney(null)
       // Clicking the ocean, or the country that's already open, closes the card.
       if (!country || country === selected) {
         setSelected(null)
@@ -67,7 +80,60 @@ export default function App() {
     [camera, selected],
   )
 
-  const closeCard = useCallback(() => setSelected(null), [])
+  // Closing the card plays the arrival backwards: pull away over the same place while the country fades.
+  const leave = useCallback(async () => {
+    const thisTrip = ++trip.current
+    setJourney('leaving')
+    await camera.cinematicOut()
+    if (thisTrip !== trip.current) return // already on the way somewhere else
+    setSelected(null)
+    setJourney(null)
+  }, [camera])
+
+  // Light the country up first, then fly to it, so the visitor watches it the whole way down.
+  const travelTo = useCallback(
+    async (country: Country) => {
+      const thisTrip = ++trip.current
+      setSelected(country)
+      setJourney('arriving')
+      await camera.cinematicTo(cameraForBox(country.box, camera.viewport()))
+      // Landed, or the visitor took over: show the card, unless a newer trip has already started.
+      if (thisTrip === trip.current) setJourney(null)
+    },
+    [camera],
+  )
+
+  // Already there: no flight, card open.
+  const openAt = useCallback(
+    (country: Country) => {
+      camera.jumpTo(cameraForBox(country.box, camera.viewport()))
+      setSelected(country)
+    },
+    [camera],
+  )
+
+  useIntro({ countries, homeId: initialHome, flyTo: travelTo, openAt })
+
+  const showWholeWorld = () => {
+    setSelected(null)
+    camera.reset()
+  }
+
+  const handlePickHome = (country: Country) => {
+    saveHome(country.id)
+    setWelcoming(false)
+    travelTo(country)
+  }
+
+  const openWelcome = () => {
+    setWelcomeCount((n) => n + 1)
+    setWelcoming(true)
+  }
+
+  const handleSkipWelcome = () => {
+    if (loadHome() === undefined) saveHome(null) // reopening the welcome and closing it keeps the earlier choice
+    setWelcoming(false)
+  }
 
   // No hover effect on the country that's already selected.
   const hoverTarget = hovered === selected ? null : hovered
@@ -79,12 +145,23 @@ export default function App() {
         camera={camera}
         hovered={hoverTarget}
         selected={selected}
+        leaving={journey === 'leaving'}
         onHover={handleHover}
-        onSelect={handleSelect}
+        onPrimaryClick={handleSelect}
       />
       <HoverTip ref={tipRef} country={hoverTarget} />
       {/* aria-live: screen readers announce the card when a country is picked. */}
-      <div aria-live="polite">{selected && <CountryCard country={selected} onClose={closeCard} />}</div>
+      <div aria-live="polite">{selected && !journey && <CountryCard country={selected} onClose={leave} />}</div>
+      <Brand onClick={showWholeWorld} />
+      {/* Searching is only looking around: it never changes the saved home. */}
+      <Search countries={countries} onPick={travelTo} onChangeHome={openWelcome} />
+      <Welcome
+        key={welcomeCount}
+        open={welcoming && !error}
+        countries={countries}
+        onPick={handlePickHome}
+        onSkip={handleSkipWelcome}
+      />
       {error && <p className="status">Map unavailable. Reload to retry.</p>}
     </main>
   )

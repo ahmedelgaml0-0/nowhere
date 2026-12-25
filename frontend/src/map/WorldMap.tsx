@@ -1,6 +1,7 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { WORLD_WIDTH, mapPointAt, type Point } from '../lib/camera'
-import { boxContains, isClick } from '../lib/interaction'
+import { LONG_PRESS_MS, boxContains, isClick, isSecondaryPress } from '../lib/interaction'
+import { isTyping } from '../lib/keyboard'
 import type { Box, Country } from '../types/country'
 import { CountryPaths } from './CountryPaths'
 import type { CameraController } from './useCamera'
@@ -11,8 +12,10 @@ interface Props {
   camera: CameraController
   hovered: Country | null
   selected: Country | null
+  leaving: boolean // the camera is pulling away, so the selected country's light goes out
   onHover: (country: Country | null, point?: Point) => void
-  onSelect: (country: Country | null) => void
+  onPrimaryClick: (country: Country | null) => void // left click or tap
+  onSecondaryClick?: (country: Country | null) => void // right-click, Ctrl+click or long press
 }
 
 const ZOOM_STEP = 1.5
@@ -33,28 +36,27 @@ const localPoint = (e: { clientX: number; clientY: number }, el: Element): Point
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-
 interface Gesture {
   start: Point
   moved: boolean // went past the click tolerance, so it's a drag
   multiTouch: boolean // a second finger joined, so it's a pinch
+  longPressed: boolean // the long press already fired, so lifting the finger isn't a tap
 }
 
 // Drawn on top of the world so its whole outline shows, instead of being half-covered by neighbours' borders.
-function Highlight({ country, kind }: { country: Country | null; kind: 'hovered' | 'selected' }) {
+function Highlight({ country, kind }: { country: Country | null; kind: 'hovered' | 'selected' | 'selected leaving' }) {
   if (!country) return null
   return <path key={country.id} className={`highlight ${kind}`} d={country.path} fillRule="evenodd" />
 }
 
-export function WorldMap({ countries, camera, hovered, selected, onHover, onSelect }: Props) {
+export function WorldMap({ countries, camera, hovered, selected, leaving, onHover, onPrimaryClick, onSecondaryClick }: Props) {
   const pointers = useRef(new Map<number, Point>()) // every finger or mouse currently pressed
   const gesture = useRef<Gesture | null>(null)
   const shapes = useRef(new Map<string, { path: SVGPathElement; bounds: Box }>())
   const hoverFrame = useRef(0)
   const lastMouse = useRef<Point | null>(null)
+  const longPressTimer = useRef(0)
+  const lastPointerType = useRef('mouse')
 
   // Index the rendered paths by country id, with their true bounds, so hit testing never searches the DOM.
   useEffect(() => {
@@ -112,13 +114,37 @@ export function WorldMap({ countries, camera, hovered, selected, onHover, onSele
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [camera, onHover])
 
-  useEffect(() => () => cancelAnimationFrame(hoverFrame.current), [])
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(hoverFrame.current)
+      clearTimeout(longPressTimer.current)
+    },
+    [],
+  )
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    lastPointerType.current = e.pointerType
+    // Right button and Ctrl+click belong to onContextMenu; they must not start a drag or count as a click.
+    if (isSecondaryPress(e)) return
+
     e.currentTarget.setPointerCapture(e.pointerId) // keep receiving moves even if the pointer leaves the map
     const point = localPoint(e, e.currentTarget)
-    if (pointers.current.size === 0) gesture.current = { start: point, moved: false, multiTouch: false }
-    else if (gesture.current) gesture.current.multiTouch = true
+    clearTimeout(longPressTimer.current)
+    if (pointers.current.size === 0) {
+      gesture.current = { start: point, moved: false, multiTouch: false, longPressed: false }
+      // Touch and pen get a long press, their version of a right-click. Without a handler, a slow tap stays a tap.
+      if (e.pointerType !== 'mouse' && onSecondaryClick) {
+        longPressTimer.current = window.setTimeout(() => {
+          const g = gesture.current
+          if (!g || g.moved || g.multiTouch) return
+          g.longPressed = true
+          navigator.vibrate?.(10) // a tiny buzz on Android confirms the press registered
+          onSecondaryClick(countryAt(point))
+        }, LONG_PRESS_MS)
+      }
+    } else if (gesture.current) {
+      gesture.current.multiTouch = true
+    }
     pointers.current.set(e.pointerId, point)
     camera.stop()
     onHover(null)
@@ -129,7 +155,7 @@ export function WorldMap({ countries, camera, hovered, selected, onHover, onSele
     const next = localPoint(e, e.currentTarget)
 
     if (!previous) {
-      // Not pressed: hover. Mouse only — on touch there's no hover, a tap goes straight to select.
+      // Not pressed: hover. Mouse only — on touch there's no hover.
       if (e.pointerType !== 'mouse') return
       lastMouse.current = next
       // Hit testing big shapes isn't free, so do it at most once per frame, not on every event.
@@ -137,13 +163,18 @@ export function WorldMap({ countries, camera, hovered, selected, onHover, onSele
         hoverFrame.current = requestAnimationFrame(() => {
           hoverFrame.current = 0
           const point = lastMouse.current
-          if (point) onHover(countryAt(point), point)
+          // Mid-flight the map slides under a still cursor, so hovering would flicker through countries.
+          if (point && !camera.isFlying()) onHover(countryAt(point), point)
         })
       }
       return
     }
 
-    if (gesture.current && !isClick(gesture.current.start, next)) gesture.current.moved = true
+    const g = gesture.current
+    if (g && !g.moved && !isClick(g.start, next)) {
+      g.moved = true
+      clearTimeout(longPressTimer.current) // pressing then dragging is a pan, not a long press
+    }
     const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1]
 
     if (other) {
@@ -160,15 +191,17 @@ export function WorldMap({ countries, camera, hovered, selected, onHover, onSele
 
   const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (!pointers.current.delete(e.pointerId)) return
+    clearTimeout(longPressTimer.current)
     const g = gesture.current
     if (pointers.current.size > 0 || !g) return // still pinching
     gesture.current = null
-    if (g.moved || g.multiTouch) return // it was a drag or a pinch, not a click
-    onSelect(countryAt(localPoint(e, e.currentTarget)))
+    if (g.moved || g.multiTouch || g.longPressed) return // a drag, a pinch, or a long press already handled
+    onPrimaryClick(countryAt(localPoint(e, e.currentTarget)))
   }
 
   const onPointerCancel = (e: ReactPointerEvent<SVGSVGElement>) => {
     pointers.current.delete(e.pointerId)
+    clearTimeout(longPressTimer.current)
     gesture.current = null // the browser took the gesture away, so never treat it as a click
   }
 
@@ -179,19 +212,28 @@ export function WorldMap({ countries, camera, hovered, selected, onHover, onSele
     }
   }
 
+  // Fires for right-click, two-finger trackpad click and Ctrl+click on a Mac — one handler covers them all.
+  const onContextMenu = (e: ReactMouseEvent<SVGSVGElement>) => {
+    if (!onSecondaryClick) return // nothing to offer yet, so leave the browser its own menu
+    e.preventDefault()
+    if (lastPointerType.current !== 'mouse') return // touch already has our own long-press timer
+    onSecondaryClick(countryAt(localPoint(e, e.currentTarget)))
+  }
+
   return (
     <svg
       ref={camera.svgRef}
-      className={hovered ? 'world-map is-over' : 'world-map'}
+      className={['world-map', hovered && 'is-over', !countries.length && 'is-loading'].filter(Boolean).join(' ')}
       tabIndex={0}
       role="region"
       aria-roledescription="map"
-      aria-label="World map. Drag or use the arrow keys to pan. Scroll, pinch, or press plus and minus to zoom. Click a country for details."
+      aria-label="World map. Drag or use the arrow keys to pan. Scroll, pinch, or press plus and minus to zoom. Click or tap a country for details."
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       onPointerLeave={onPointerLeave}
+      onContextMenu={onContextMenu}
     >
       {/* The camera owns this group's transform; React never sets it, so the two can't fight. */}
       <g ref={camera.groupRef}>
@@ -199,7 +241,7 @@ export function WorldMap({ countries, camera, hovered, selected, onHover, onSele
           <path className="grid" d={GRID_PATH} />
           <CountryPaths countries={countries} />
           <Highlight country={hovered} kind="hovered" />
-          <Highlight country={selected} kind="selected" />
+          <Highlight country={selected} kind={leaving ? 'selected leaving' : 'selected'} />
         </g>
         {/* Copies one world-width either side, so the 180° seam never shows while wrapping. */}
         <use href="#world" x={-WORLD_WIDTH} />

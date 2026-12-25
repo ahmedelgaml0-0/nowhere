@@ -10,6 +10,7 @@ function createCamera() {
   const groupRef = createRef<SVGGElement>()
   let current: Camera = cam.HOME
   let frame = 0
+  let finish: ((arrived: boolean) => void) | null = null // set only while a flight is in progress
 
   const viewport = (): Viewport => {
     const rect = svgRef.current?.getBoundingClientRect()
@@ -27,18 +28,50 @@ function createCamera() {
     groupRef.current?.setAttribute('transform', cam.toTransform(current, vp))
   }
 
-  const stop = () => cancelAnimationFrame(frame)
+  const settle = (arrived: boolean) => {
+    const done = finish
+    finish = null
+    done?.(arrived)
+  }
+
+  const stop = () => {
+    cancelAnimationFrame(frame)
+    settle(false)
+  }
+
+  // Resolves true on arrival, false if anything (a drag, a scroll, another flight) interrupts it.
+  const animate = (duration: number, cameraAt: (t: number) => Camera) => {
+    stop()
+    return new Promise<boolean>((resolve) => {
+      finish = resolve
+      let start: number | null = null
+      const step = (now: number) => {
+        // Start on the first drawn frame: a tab opened in the background waits instead of missing the flight.
+        start ??= now
+        const t = prefersReducedMotion() ? 1 : Math.min(1, (now - start) / duration)
+        set(cameraAt(cam.easeInOut(t)))
+        if (t < 1) frame = requestAnimationFrame(step)
+        else settle(true)
+      }
+      frame = requestAnimationFrame(step)
+    })
+  }
 
   const flyTo = (target: Camera, duration = 750) => {
-    stop()
     const from = current
-    const start = performance.now()
-    const step = (now: number) => {
-      const t = prefersReducedMotion() ? 1 : Math.min(1, (now - start) / duration)
-      set(cam.interpolate(from, target, cam.easeInOut(t)))
-      if (t < 1) frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
+    return animate(duration, (t) => cam.interpolate(from, target, t))
+  }
+
+  // The slow, sweeping version, for moments that deserve it.
+  const cinematicTo = (target: Camera) => {
+    const flight = cam.planFlight(current, target, viewport())
+    return animate(cam.clamp(flight.length * 1500, 2000, 3400), flight.at)
+  }
+
+  // The way out, a little quicker than the way in: arriving is the show, leaving shouldn't keep anyone waiting.
+  const cinematicOut = () => {
+    if (current.zoom < cam.MIN_ZOOM * 1.05) return Promise.resolve(true) // already wide, nothing to fly
+    return animate(1700, cam.planFlight(current, cam.pullBack(current, viewport()), viewport()).at)
   }
 
   return {
@@ -47,6 +80,13 @@ function createCamera() {
     viewport,
     stop,
     flyTo,
+    cinematicTo,
+    cinematicOut,
+    jumpTo: (target: Camera) => {
+      stop()
+      set(target)
+    },
+    isFlying: () => finish !== null,
     get: () => current,
     refresh: () => set(current),
     panBy: (dx: number, dy: number) => {

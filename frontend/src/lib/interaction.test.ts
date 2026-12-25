@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { boxContains, formatArea, isClick, tooltipPosition } from './interaction'
+import { boxContains, formatArea, isClick, isSecondaryPress, tooltipPosition } from './interaction'
+
+describe('isSecondaryPress', () => {
+  it('treats the right mouse button as secondary', () => {
+    expect(isSecondaryPress({ pointerType: 'mouse', button: 2, ctrlKey: false })).toBe(true)
+  })
+
+  it('treats Ctrl+click as secondary, the way Macs right-click', () => {
+    expect(isSecondaryPress({ pointerType: 'mouse', button: 0, ctrlKey: true })).toBe(true)
+  })
+
+  it('keeps a plain left click primary', () => {
+    expect(isSecondaryPress({ pointerType: 'mouse', button: 0, ctrlKey: false })).toBe(false)
+  })
+
+  it('never treats a finger or pen as secondary — they use long press instead', () => {
+    expect(isSecondaryPress({ pointerType: 'touch', button: 0, ctrlKey: false })).toBe(false)
+    expect(isSecondaryPress({ pointerType: 'pen', button: 2, ctrlKey: false })).toBe(false)
+  })
+})
 
 describe('isClick', () => {
   it('treats a press and release on the same spot as a click', () => {

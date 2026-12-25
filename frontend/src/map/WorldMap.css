@@ -8,8 +8,16 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  /* stops iPhones popping up their own menu during a long press */
+  -webkit-touch-callout: none;
   cursor: grab;
   outline: none;
+  transition: opacity 1s ease-out;
+}
+
+/* The world fades in from black once its data has arrived, instead of popping in. */
+.world-map.is-loading {
+  opacity: 0;
 }
 
 .world-map.is-over {
@@ -59,4 +67,10 @@
   fill: var(--accent);
   stroke: var(--accent-border);
   stroke-width: 1;
+}
+
+/* Holds its colour while the camera lifts off, then fades as the country shrinks away. */
+.highlight.leaving {
+  opacity: 0;
+  transition: opacity 1.2s ease-in 0.4s;
 }

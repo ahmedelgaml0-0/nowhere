@@ -9,6 +9,8 @@ import {
   interpolate,
   mapPointAt,
   panBy,
+  planFlight,
+  pullBack,
   scaleOf,
   screenToWorld,
   wrap,
@@ -162,5 +164,65 @@ describe('cameraForBox', () => {
     const centre = egypt.y + egypt.height / 2
     // Camera looks slightly below the country, so the country appears above the middle of the screen.
     expect(camera.y).toBeGreaterThan(centre)
+  })
+})
+
+describe('planFlight', () => {
+  const egypt: Camera = { x: 308, y: -268, zoom: 5 }
+  const expectCamera = (actual: Camera, expected: Camera) => {
+    expect(actual.x).toBeCloseTo(expected.x, 6)
+    expect(actual.y).toBeCloseTo(expected.y, 6)
+    expect(actual.zoom).toBeCloseTo(expected.zoom, 6)
+  }
+
+  it('starts where the camera is and lands exactly on the target', () => {
+    const flight = planFlight(HOME, egypt, desktop)
+    expectCamera(flight.at(0), HOME)
+    expect(flight.at(1)).toEqual(egypt)
+    expectCamera(flight.at(1 - 1e-9), egypt) // no visible jump on the last frame
+  })
+
+  it('pulls back to show the world on a long trip between two close-ups', () => {
+    const japan: Camera = { x: 1380, y: -370, zoom: 5 }
+    expect(planFlight(egypt, japan, desktop).at(0.5).zoom).toBeLessThan(2.5)
+  })
+
+  it('crosses the 180° line the short way', () => {
+    const alaska: Camera = { x: -1600, y: -640, zoom: 3 }
+    const russia: Camera = { x: 1700, y: -640, zoom: 3 }
+    expect(planFlight(alaska, russia, desktop).at(0.5).x).toBeCloseTo(-1750, 6)
+  })
+
+  it('handles a pure zoom, with nowhere to pan', () => {
+    const closer: Camera = { ...HOME, zoom: 4 }
+    const flight = planFlight(HOME, closer, desktop)
+    expect(flight.length).toBeGreaterThan(0)
+    expectCamera(flight.at(0.5), { ...HOME, zoom: 2 }) // halfway from 1× to 4× feels like 2×, not 2.5×
+  })
+
+  it('takes longer for farther places', () => {
+    const near = planFlight(egypt, { ...egypt, x: egypt.x + 100 }, desktop)
+    const far = planFlight(egypt, { ...egypt, x: egypt.x + 1200 }, desktop)
+    expect(far.length).toBeGreaterThan(near.length)
+  })
+})
+
+describe('pullBack', () => {
+  it('rises to the widest view over the same place', () => {
+    const japan: Camera = { x: 1380, y: -200, zoom: 6 }
+    expect(pullBack(japan, desktop)).toEqual({ x: 1380, y: -200, zoom: MIN_ZOOM })
+  })
+
+  it.each(Object.entries(screens))('never ends past the poles on %s', (_, screen) => {
+    const greenland: Camera = { x: -400, y: -750, zoom: 3 }
+    const top = screenToWorld(pullBack(greenland, screen), { x: 0, y: 0 }, screen).y
+    expect(top).toBeGreaterThanOrEqual(-900 - 1e-9)
+  })
+
+  it('only ever zooms out on the way', () => {
+    const japan: Camera = { x: 1380, y: -370, zoom: 6 }
+    const flight = planFlight(japan, pullBack(japan, desktop), desktop)
+    const zooms = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => flight.at(t).zoom)
+    expect(zooms).toEqual([...zooms].sort((a, b) => b - a))
   })
 })

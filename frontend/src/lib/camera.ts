@@ -116,6 +116,11 @@ export function cameraForBox(box: Box, viewport: Viewport): Camera {
   }
 }
 
+// Straight up from here: the widest view, still over the same place rather than back at the starting point.
+export function pullBack(camera: Camera, viewport: Viewport): Camera {
+  return normalize({ ...camera, zoom: MIN_ZOOM }, viewport)
+}
+
 // The one SVG attribute the whole camera boils down to.
 export function toTransform(camera: Camera, viewport: Viewport): string {
   const scale = scaleOf(camera, viewport)
@@ -133,5 +138,55 @@ export function interpolate(from: Camera, to: Camera, t: number): Camera {
     x: wrap(from.x + wrap(to.x - from.x) * t),
     y: from.y + (to.y - from.y) * t,
     zoom: from.zoom + (to.zoom - from.zoom) * t,
+  }
+}
+
+export interface Flight {
+  length: number // how long the trip feels, so far-away places can take longer
+  at: (t: number) => Camera // t from 0 to 1
+}
+
+const ARC = Math.SQRT2 // how far the camera pulls back on long trips; higher = more dramatic
+
+// Pans and zooms as one curve at a steady perceived speed, like a drone shot.
+// Formula: van Wijk & Nuij, "Smooth and efficient zooming and panning" (2003).
+export function planFlight(from: Camera, to: Camera, viewport: Viewport): Flight {
+  const w0 = viewport.width / scaleOf(from, viewport) // how much of the world is visible at each end
+  const w1 = viewport.width / scaleOf(to, viewport)
+  const dx = wrap(to.x - from.x)
+  const dy = to.y - from.y
+  const distance = Math.hypot(dx, dy)
+
+  const cameraAt = (progress: number, visible: number): Camera => ({
+    x: wrap(from.x + dx * progress),
+    y: from.y + dy * progress,
+    zoom: from.zoom * (w0 / visible),
+  })
+
+  // Already there: nothing to pan, so it's a pure zoom (the curve below would divide by zero).
+  if (distance < 1e-3) {
+    const zoomSpan = Math.log(w1 / w0)
+    return {
+      length: Math.abs(zoomSpan) / ARC,
+      at: (t) => (t >= 1 ? to : cameraAt(t, w0 * Math.exp(zoomSpan * t))),
+    }
+  }
+
+  const arc2 = ARC * ARC
+  const bend = (w: number, sign: 1 | -1) => {
+    const b = (w1 * w1 - w0 * w0 + sign * arc2 * arc2 * distance * distance) / (2 * w * arc2 * distance)
+    return Math.log(Math.sqrt(b * b + 1) - b)
+  }
+  const r0 = bend(w0, 1)
+  const length = (bend(w1, -1) - r0) / ARC
+
+  return {
+    length,
+    at: (t) => {
+      if (t >= 1) return to // land exactly, free of rounding error
+      const r = ARC * length * t + r0
+      const travelled = (w0 / arc2) * (Math.cosh(r0) * Math.tanh(r) - Math.sinh(r0))
+      return cameraAt(travelled / distance, (w0 * Math.cosh(r0)) / Math.cosh(r))
+    },
   }
 }

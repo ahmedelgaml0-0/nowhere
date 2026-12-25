@@ -1,0 +1,96 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  /* fixed height, so the page doesn't jump around as the list gets shorter */
+  height: min(340px, 47dvh);
+  border-radius: 20px;
+  overflow: hidden;
+  text-align: left;
+}
+
+/* The search version is only as tall as what it has to say. */
+.picker.is-quiet {
+  height: auto;
+  max-height: min(340px, 47dvh);
+}
+
+.picker.is-quiet input:last-child,
+.picker.is-quiet input:has(+ [hidden]:last-child) {
+  border-bottom: 0;
+}
+
+.picker.is-quiet .picker-empty {
+  margin: 0;
+  padding: 16px 20px;
+}
+
+.picker input {
+  flex: none;
+  height: 54px;
+  padding: 0 20px;
+  border: 0;
+  border-bottom: var(--line);
+  outline: none;
+  background: none;
+  color: inherit;
+  /* under 16px, iPhones zoom the whole page when the box is focused */
+  font: 16px var(--font-ui);
+}
+
+.picker input::placeholder {
+  color: var(--text-muted);
+}
+
+.picker:focus-within {
+  border-color: var(--accent);
+}
+
+.picker-list {
+  flex: 1;
+  min-height: 0;
+  padding: 7px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.picker-list[hidden] {
+  display: none;
+}
+
+.picker ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picker .picker-heading {
+  padding: 6px 13px 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.picker ul + .picker-heading {
+  margin-top: 7px;
+  padding-top: 13px;
+  border-top: var(--line);
+}
+
+.picker [role='option'] {
+  padding: 9px 13px;
+  border-radius: 10px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.picker [role='option']:hover,
+.picker [aria-selected='true'] {
+  background: var(--panel-hover);
+}
+
+.picker-empty {
+  margin: auto;
+  color: var(--text-muted);
+}

@@ -1,0 +1,36 @@
+.logo {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.logo-dot {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.brand {
+  position: fixed;
+  z-index: 2;
+  top: var(--pad);
+  left: var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: 25px var(--font-display);
+  cursor: pointer;
+}
+
+.brand .logo {
+  width: 38px;
+  height: 38px;
+}
+
+.brand:focus-visible {
+  outline: 2px solid var(--accent);
+}
