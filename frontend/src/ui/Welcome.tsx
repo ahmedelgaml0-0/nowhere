@@ -40,7 +40,7 @@ export function Welcome({ open, countries, onPick, onSkip }: Props) {
         <button className="welcome-skip" onClick={onSkip}>
           Just let me wander
         </button>
-        <small>Your choice stays in this browser.</small>
+        <small>Best with sound. Your choice stays in this browser.</small>
       </div>
     </dialog>
   )

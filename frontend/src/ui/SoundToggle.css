@@ -1,0 +1,39 @@
+.sound-toggle {
+  position: fixed;
+  z-index: 2;
+  top: var(--pad);
+  right: calc(var(--pad) + 48px); /* sits beside the search icon */
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 0.3s;
+}
+
+/* Quiet like the search icon, until there's something to turn off. */
+.sound-toggle.is-playing,
+.sound-toggle:hover,
+.sound-toggle:focus-visible {
+  opacity: 1;
+}
+
+.sound-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.sound-toggle svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

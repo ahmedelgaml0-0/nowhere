@@ -4,6 +4,11 @@ import type { Camera, Point, Viewport } from '../lib/camera'
 
 const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+interface Flight {
+  seconds: number // known at take-off, so the music can aim for the landing
+  arrived: Promise<boolean> // false if a drag, a scroll or another flight interrupts it
+}
+
 // A plain object, not React state: the camera moves 60+ times a second and only one SVG attribute changes.
 function createCamera() {
   const svgRef = createRef<SVGSVGElement>()
@@ -39,22 +44,23 @@ function createCamera() {
     settle(false)
   }
 
-  // Resolves true on arrival, false if anything (a drag, a scroll, another flight) interrupts it.
-  const animate = (duration: number, cameraAt: (t: number) => Camera) => {
+  const animate = (duration: number, cameraAt: (t: number) => Camera): Flight => {
     stop()
-    return new Promise<boolean>((resolve) => {
+    const still = prefersReducedMotion()
+    const arrived = new Promise<boolean>((resolve) => {
       finish = resolve
       let start: number | null = null
       const step = (now: number) => {
         // Start on the first drawn frame: a tab opened in the background waits instead of missing the flight.
         start ??= now
-        const t = prefersReducedMotion() ? 1 : Math.min(1, (now - start) / duration)
+        const t = still ? 1 : Math.min(1, (now - start) / duration)
         set(cameraAt(cam.easeInOut(t)))
         if (t < 1) frame = requestAnimationFrame(step)
         else settle(true)
       }
       frame = requestAnimationFrame(step)
     })
+    return { seconds: still ? 0 : duration / 1000, arrived }
   }
 
   const flyTo = (target: Camera, duration = 750) => {
@@ -69,8 +75,8 @@ function createCamera() {
   }
 
   // The way out, a little quicker than the way in: arriving is the show, leaving shouldn't keep anyone waiting.
-  const cinematicOut = () => {
-    if (current.zoom < cam.MIN_ZOOM * 1.05) return Promise.resolve(true) // already wide, nothing to fly
+  const cinematicOut = (): Flight => {
+    if (current.zoom < cam.MIN_ZOOM * 1.05) return { seconds: 0, arrived: Promise.resolve(true) } // already wide
     return animate(1700, cam.planFlight(current, cam.pullBack(current, viewport()), viewport()).at)
   }
 

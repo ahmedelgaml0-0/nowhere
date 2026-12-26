@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useAnthem } from './audio/useAnthem'
 import { getCountries } from './data/getCountries'
 import { cameraForBox, type Point } from './lib/camera'
 import { loadHome, saveHome } from './lib/homeCountry'
@@ -11,6 +12,7 @@ import { Brand } from './ui/Brand'
 import { CountryCard } from './ui/CountryCard'
 import { HoverTip } from './ui/HoverTip'
 import { Search } from './ui/Search'
+import { SoundToggle } from './ui/SoundToggle'
 import { Welcome } from './ui/Welcome'
 
 export default function App() {
@@ -28,6 +30,7 @@ export default function App() {
   const tipPoint = useRef<Point | null>(null)
   // Lives in App, not WorldMap: buttons, search and "Get me lost" will all need to move the camera.
   const camera = useCamera()
+  const { player, playing, muted, setMuted, anthemOf } = useAnthem()
 
   useEffect(() => {
     // Abort on unmount so a late response can't update a component that's gone.
@@ -72,23 +75,27 @@ export default function App() {
       // Clicking the ocean, or the country that's already open, closes the card.
       if (!country || country === selected) {
         setSelected(null)
+        player.stop()
         return
       }
       setSelected(country)
-      camera.flyTo(cameraForBox(country.box, camera.viewport()))
+      const flight = camera.flyTo(cameraForBox(country.box, camera.viewport()))
+      player.play(country.id, flight.seconds)
     },
-    [camera, selected],
+    [camera, player, selected],
   )
 
-  // Closing the card plays the arrival backwards: pull away over the same place while the country fades.
+  // Closing the card plays the arrival backwards: pull away over the same place while country and anthem fade.
   const leave = useCallback(async () => {
     const thisTrip = ++trip.current
     setJourney('leaving')
-    await camera.cinematicOut()
+    const flight = camera.cinematicOut()
+    player.stop(Math.max(flight.seconds, 0.6))
+    await flight.arrived
     if (thisTrip !== trip.current) return // already on the way somewhere else
     setSelected(null)
     setJourney(null)
-  }, [camera])
+  }, [camera, player])
 
   // Light the country up first, then fly to it, so the visitor watches it the whole way down.
   const travelTo = useCallback(
@@ -96,11 +103,13 @@ export default function App() {
       const thisTrip = ++trip.current
       setSelected(country)
       setJourney('arriving')
-      await camera.cinematicTo(cameraForBox(country.box, camera.viewport()))
+      const flight = camera.cinematicTo(cameraForBox(country.box, camera.viewport()))
+      player.play(country.id, flight.seconds)
+      await flight.arrived
       // Landed, or the visitor took over: show the card, unless a newer trip has already started.
       if (thisTrip === trip.current) setJourney(null)
     },
-    [camera],
+    [camera, player],
   )
 
   // Already there: no flight, card open.
@@ -116,7 +125,23 @@ export default function App() {
 
   const showWholeWorld = () => {
     setSelected(null)
+    player.stop()
     camera.reset()
+  }
+
+  // Turning sound on while a country is open plays it, so the button always does something you can hear.
+  const toggleSound = () => {
+    setMuted(!muted)
+    if (muted && selected) player.play(selected.id)
+  }
+
+  const toggleAnthem = (country: Country) => {
+    if (playing === country.id) {
+      player.stop()
+      return
+    }
+    if (muted) setMuted(false) // pressing play is a clear enough answer
+    player.play(country.id)
   }
 
   const handlePickHome = (country: Country) => {
@@ -151,10 +176,21 @@ export default function App() {
       />
       <HoverTip ref={tipRef} country={hoverTarget} />
       {/* aria-live: screen readers announce the card when a country is picked. */}
-      <div aria-live="polite">{selected && !journey && <CountryCard country={selected} onClose={leave} />}</div>
+      <div aria-live="polite">
+        {selected && !journey && (
+          <CountryCard
+            country={selected}
+            anthem={anthemOf(selected.id)}
+            anthemPlaying={playing === selected.id}
+            onToggleAnthem={() => toggleAnthem(selected)}
+            onClose={leave}
+          />
+        )}
+      </div>
       <Brand onClick={showWholeWorld} />
       {/* Searching is only looking around: it never changes the saved home. */}
       <Search countries={countries} onPick={travelTo} onChangeHome={openWelcome} />
+      <SoundToggle muted={muted} playing={playing !== null} onToggle={toggleSound} />
       <Welcome
         key={welcomeCount}
         open={welcoming && !error}

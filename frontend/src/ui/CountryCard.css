@@ -48,6 +48,37 @@
   font-weight: normal;
 }
 
+.card-anthem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  margin: -10px 0 12px -10px;
+  padding: 6px 12px 6px 10px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  font: 14px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.card-anthem span {
+  width: 12px;
+  color: var(--accent);
+  text-align: center;
+}
+
+.card-anthem:hover {
+  background: var(--panel-hover);
+}
+
+.card-anthem:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
 .country-card dl {
   margin: 0;
 }

@@ -1,14 +1,18 @@
 import { useEffect } from 'react'
+import type { Anthem } from '../audio/anthems'
 import { formatArea } from '../lib/interaction'
 import type { Country } from '../types/country'
 import './CountryCard.css'
 
 interface Props {
   country: Country
+  anthem?: Anthem
+  anthemPlaying: boolean
+  onToggleAnthem: () => void
   onClose: () => void
 }
 
-export function CountryCard({ country, onClose }: Props) {
+export function CountryCard({ country, anthem, anthemPlaying, onToggleAnthem, onClose }: Props) {
   // The card listens for Escape only while it exists, so the key does nothing when there's no card.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -32,6 +36,17 @@ export function CountryCard({ country, onClose }: Props) {
       </button>
       <small className="card-region">{country.region}</small>
       <h2 id="country-name">{country.name}</h2>
+      {anthem && (
+        <button
+          className="card-anthem"
+          onClick={onToggleAnthem}
+          aria-label={`${anthemPlaying ? 'Stop' : 'Play'} the anthem, ${anthem.title}`}
+          title={anthem.credit}
+        >
+          <span aria-hidden="true">{anthemPlaying ? '■' : '♪'}</span>
+          {anthem.title}
+        </button>
+      )}
       <dl>
         {facts
           .filter(([, value]) => value) // some places have no capital; skip the row rather than show a blank
