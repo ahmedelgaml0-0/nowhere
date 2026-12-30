@@ -41,7 +41,7 @@ export function CountryCard({ country, anthem, anthemPlaying, onToggleAnthem, on
           className="card-anthem"
           onClick={onToggleAnthem}
           aria-label={`${anthemPlaying ? 'Stop' : 'Play'} the anthem, ${anthem.title}`}
-          title={anthem.credit}
+          title={`Music by ${anthem.composer}. Played by the United States Navy Band.`}
         >
           <span aria-hidden="true">{anthemPlaying ? '■' : '♪'}</span>
           {anthem.title}
