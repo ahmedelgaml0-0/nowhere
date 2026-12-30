@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAnthem } from './audio/useAnthem'
-import { getCountries } from './data/getCountries'
+import { getDetailedShapes, getWorld } from './data/getWorld'
 import { cameraForBox, type Point } from './lib/camera'
 import { loadHome, saveHome } from './lib/homeCountry'
 import { tooltipPosition } from './lib/interaction'
 import { WorldMap } from './map/WorldMap'
 import { useCamera } from './map/useCamera'
 import { useIntro } from './map/useIntro'
-import type { Country } from './types/country'
+import type { Country, DetailedShapes, World } from './types/country'
 import { Brand } from './ui/Brand'
 import { CountryCard } from './ui/CountryCard'
 import { HoverTip } from './ui/HoverTip'
@@ -15,8 +15,12 @@ import { Search } from './ui/Search'
 import { SoundToggle } from './ui/SoundToggle'
 import { Welcome } from './ui/Welcome'
 
+const EMPTY_WORLD: World = { countries: [], borders: '' }
+
 export default function App() {
-  const [countries, setCountries] = useState<Country[]>([])
+  const [world, setWorld] = useState(EMPTY_WORLD)
+  const [detail, setDetail] = useState<DetailedShapes | null>(null)
+  const { countries } = world
   const [error, setError] = useState(false)
   const [hovered, setHovered] = useState<Country | null>(null)
   const [selected, setSelected] = useState<Country | null>(null)
@@ -35,8 +39,12 @@ export default function App() {
   useEffect(() => {
     // Abort on unmount so a late response can't update a component that's gone.
     const controller = new AbortController()
-    getCountries(controller.signal)
-      .then(setCountries)
+    getWorld(controller.signal)
+      .then((world) => {
+        setWorld(world)
+        // Fetched second so the first view isn't kept waiting. Without it, the map just stays a little simpler.
+        getDetailedShapes(controller.signal).then(setDetail).catch(() => {})
+      })
       .catch((err) => {
         if (err.name !== 'AbortError') setError(true)
       })
@@ -166,7 +174,8 @@ export default function App() {
   return (
     <main>
       <WorldMap
-        countries={countries}
+        world={world}
+        detail={detail}
         camera={camera}
         hovered={hoverTarget}
         selected={selected}

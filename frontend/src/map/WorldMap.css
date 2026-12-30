@@ -33,21 +33,92 @@
   outline-offset: -2px;
 }
 
+/* One trip round the world. "from" is how it looked on arrival, "to" its own light, --covered how far that has spread. */
+.part {
+  --covered: 0;
+  --blend: calc(min(var(--covered), 1) * 100%);
+}
+
+.sea,
+.covered-sea,
+.front {
+  pointer-events: none;
+}
+
+.sea {
+  fill: var(--from-sea);
+}
+
+.covered-sea {
+  fill: var(--to-sea);
+}
+
+.front {
+  fill: none;
+  stroke: color-mix(in srgb, var(--to-border) 28%, transparent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
 .grid {
   fill: none;
-  stroke: var(--grid);
+  stroke: color-mix(in srgb, var(--to-grid) var(--blend), var(--from-grid));
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
 
 .countries {
-  fill: var(--land);
-  stroke: var(--border);
-  stroke-width: 0.68;
+  fill: currentColor;
 }
 
-/* keeps borders hairline-thin at any zoom instead of scaling with the map */
-.countries path,
+/* One shade per time zone, so land that shares a clock shares a colour. */
+.tone-0 {
+  --from: var(--from-land-0);
+  --to: var(--to-land-0);
+}
+.tone-1 {
+  --from: var(--from-land-1);
+  --to: var(--to-land-1);
+}
+.tone-2 {
+  --from: var(--from-land-2);
+  --to: var(--to-land-2);
+}
+.tone-3 {
+  --from: var(--from-land-3);
+  --to: var(--to-land-3);
+}
+
+/* A country turns when the light reaches its middle, glowing for a moment as it does. --trail matches trailing() in daylight.ts. */
+.countries path {
+  --way: calc(0.5 + var(--heading) * (var(--across) - 0.5));
+  --trail: max(var(--lean) * var(--down), var(--lean) * (var(--down) - 1));
+  --caught: clamp(0, (var(--covered) - var(--way) - var(--trail)) * 14, 1);
+  --glow: calc(var(--caught) * (1 - var(--caught)) * 300%);
+  color: color-mix(
+    in srgb,
+    var(--to-hover) var(--glow),
+    color-mix(in srgb, var(--to) calc(var(--caught) * 100%), var(--from))
+  );
+}
+
+.tiny {
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+/* Only where two countries touch: the coast needs no line, the sea already ends it. */
+.borders {
+  fill: none;
+  stroke: color-mix(in srgb, var(--to-border) var(--blend), var(--from-border));
+  stroke-width: calc(var(--border-width, 0.6) * 1px);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* keeps lines hairline-thin at any zoom instead of scaling with the map */
+.tiny,
+.borders,
 .highlight {
   vector-effect: non-scaling-stroke;
 }
@@ -58,9 +129,9 @@
 }
 
 .highlight.hovered {
-  fill: var(--land-hover);
-  stroke: var(--border);
-  stroke-width: 0.68;
+  fill: color-mix(in srgb, var(--to-hover) var(--blend), var(--from-hover));
+  stroke: var(--from-border);
+  stroke-width: 0.8;
 }
 
 .highlight.selected {

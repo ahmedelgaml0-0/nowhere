@@ -4,7 +4,7 @@ import type { Country } from '../types/country'
 import { countryOfTimeZone, nearbyCountries } from './nearby'
 
 // The real data, because the point is that real neighbours come out.
-const countries: Country[] = JSON.parse(data)
+const countries: Country[] = JSON.parse(data).countries
 const near = (zone: string) => nearbyCountries(countries, zone).map((c) => c.id)
 
 describe('countryOfTimeZone', () => {

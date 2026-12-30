@@ -7,6 +7,7 @@ const make = (id: string, name: string, capital: string): Country => ({
   name,
   capital,
   region: '',
+  zone: 0,
   area: 0,
   languages: '',
   path: '',

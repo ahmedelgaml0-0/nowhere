@@ -2,13 +2,16 @@ import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEven
 import { WORLD_WIDTH, mapPointAt, type Point } from '../lib/camera'
 import { LONG_PRESS_MS, boxContains, isClick, isSecondaryPress } from '../lib/interaction'
 import { isTyping } from '../lib/keyboard'
-import type { Box, Country } from '../types/country'
+import type { Box, Country, DetailedShapes, World } from '../types/country'
 import { CountryPaths } from './CountryPaths'
+import { useCloseUp } from './useCloseUp'
+import { useDaylight } from './useDaylight'
 import type { CameraController } from './useCamera'
 import './WorldMap.css'
 
 interface Props {
-  countries: Country[]
+  world: World
+  detail: DetailedShapes | null // arrives after the world does, and only matters up close
   camera: CameraController
   hovered: Country | null
   selected: Country | null
@@ -43,13 +46,24 @@ interface Gesture {
   longPressed: boolean // the long press already fired, so lifting the finger isn't a tap
 }
 
-// Drawn on top of the world so its whole outline shows, instead of being half-covered by neighbours' borders.
-function Highlight({ country, kind }: { country: Country | null; kind: 'hovered' | 'selected' | 'selected leaving' }) {
-  if (!country) return null
-  return <path key={country.id} className={`highlight ${kind}`} d={country.path} fillRule="evenodd" />
+interface HighlightProps {
+  country: Country | null
+  detail: DetailedShapes | null
+  kind: 'hovered' | 'selected' | 'selected leaving'
 }
 
-export function WorldMap({ countries, camera, hovered, selected, leaving, onHover, onPrimaryClick, onSecondaryClick }: Props) {
+// Drawn on top of the world so its whole outline shows, instead of being half-covered by neighbours' borders.
+function Highlight({ country, detail, kind }: HighlightProps) {
+  if (!country) return null
+  const path = detail?.shapes[country.id] ?? country.path
+  return <path key={country.id} className={`highlight ${kind}`} d={path} fillRule="evenodd" />
+}
+
+export function WorldMap({ world, detail, camera, hovered, selected, leaving, onHover, onPrimaryClick, onSecondaryClick }: Props) {
+  const { countries } = world
+  useDaylight(camera)
+  const closeUp = useCloseUp(camera)
+  const shown = closeUp ? detail : null
   const pointers = useRef(new Map<number, Point>()) // every finger or mouse currently pressed
   const gesture = useRef<Gesture | null>(null)
   const shapes = useRef(new Map<string, { path: SVGPathElement; bounds: Box }>())
@@ -66,7 +80,7 @@ export function WorldMap({ countries, camera, hovered, selected, leaving, onHove
       if (path.dataset.id) index.set(path.dataset.id, { path, bounds: path.getBBox() })
     })
     shapes.current = index
-  }, [countries, camera])
+  }, [countries, camera, shown])
 
   // Screen point → country. Works on the wrapped copies too, because the point is folded back first.
   const countryAt = (screen: Point): Country | null => {
@@ -228,6 +242,8 @@ export function WorldMap({ countries, camera, hovered, selected, leaving, onHove
       role="region"
       aria-roledescription="map"
       aria-label="World map. Drag or use the arrow keys to pan. Scroll, pinch, or press plus and minus to zoom. Click or tap a country for details."
+      // A click shouldn't focus the map, or closing search would outline the whole screen.
+      onMouseDown={(e) => e.preventDefault()}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -237,15 +253,25 @@ export function WorldMap({ countries, camera, hovered, selected, leaving, onHove
     >
       {/* The camera owns this group's transform; React never sets it, so the two can't fight. */}
       <g ref={camera.groupRef}>
-        <g id="world">
-          <path className="grid" d={GRID_PATH} />
-          <CountryPaths countries={countries} />
-          <Highlight country={hovered} kind="hovered" />
-          <Highlight country={selected} kind={leaving ? 'selected leaving' : 'selected'} />
-        </g>
-        {/* Copies one world-width either side, so the 180° seam never shows while wrapping. */}
-        <use href="#world" x={-WORLD_WIDTH} />
-        <use href="#world" x={WORLD_WIDTH} />
+        {/* Three copies side by side, so the map never ends. Each has its own colours: see useDaylight. */}
+        {[-WORLD_WIDTH, 0, WORLD_WIDTH].map((x) => (
+          <g key={x} className="part" transform={`translate(${x})`}>
+            {/* 1 unit wider on each side, or a hairline would show between two copies */}
+            <rect className="sea" x={-WORLD_WIDTH / 2 - 1} y={-1000} width={WORLD_WIDTH + 2} height={2000} />
+            <path className="covered-sea" />
+            <path className="front" />
+            {x === 0 ? (
+              <g id="world">
+                <path className="grid" d={GRID_PATH} />
+                <CountryPaths world={world} detail={shown} />
+                <Highlight country={hovered} detail={shown} kind="hovered" />
+                <Highlight country={selected} detail={shown} kind={leaving ? 'selected leaving' : 'selected'} />
+              </g>
+            ) : (
+              <use href="#world" />
+            )}
+          </g>
+        ))}
       </g>
     </svg>
   )

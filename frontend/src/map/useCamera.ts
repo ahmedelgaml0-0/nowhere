@@ -2,7 +2,7 @@ import { createRef, useLayoutEffect, useState } from 'react'
 import * as cam from '../lib/camera'
 import type { Camera, Point, Viewport } from '../lib/camera'
 
-const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 interface Flight {
   seconds: number // known at take-off, so the music can aim for the landing
@@ -14,8 +14,10 @@ function createCamera() {
   const svgRef = createRef<SVGSVGElement>()
   const groupRef = createRef<SVGGElement>()
   let current: Camera = cam.HOME
+  let travelled = 0 // map units east of the start, laps included; `current.x` forgets those
   let frame = 0
   let finish: ((arrived: boolean) => void) | null = null // set only while a flight is in progress
+  const listeners = new Set<(scale: number) => void>()
 
   const viewport = (): Viewport => {
     const rect = svgRef.current?.getBoundingClientRect()
@@ -29,8 +31,12 @@ function createCamera() {
 
   const set = (next: Camera) => {
     const vp = viewport()
+    const before = current.x
     current = cam.normalize(next, vp)
+    travelled += cam.wrap(current.x - before) // the short way, so crossing 180° is one small step
     groupRef.current?.setAttribute('transform', cam.toTransform(current, vp))
+    const scale = cam.scaleOf(current, vp)
+    listeners.forEach((listener) => listener(scale))
   }
 
   const settle = (arrived: boolean) => {
@@ -93,7 +99,15 @@ function createCamera() {
       set(target)
     },
     isFlying: () => finish !== null,
+    // Returns the function that unsubscribes, ready to be an effect's cleanup.
+    onMove: (listener: (scale: number) => void) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
     get: () => current,
+    travelled: () => travelled,
     refresh: () => set(current),
     panBy: (dx: number, dy: number) => {
       stop()

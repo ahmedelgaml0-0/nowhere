@@ -15,10 +15,6 @@
   --bg: #0b0e13;
   --text: #f6f5f1;
   --text-muted: #adb4be;
-  --land: #272e38;
-  --land-hover: #495869;
-  --border: #555f6c;
-  --grid: #171d25;
   --panel: #141922f7;
   --panel-hover: #26303d;
   --line: 1px solid #ffffff27;
@@ -28,6 +24,43 @@
   --font-ui: Inter, system-ui, sans-serif;
   --font-display: Fraunces, Georgia, serif;
   --font-mono: ui-monospace, 'SF Mono', Consolas, monospace;
+
+  /* The map in its four lights. A lap of the world brings the next one. */
+  --night-sea: #0b0e13;
+  --night-land-0: #333f51;
+  --night-land-1: #4a5a71;
+  --night-land-2: #3d4b60;
+  --night-land-3: #293241;
+  --night-hover: #6a7f9b;
+  --night-border: #cdd6e0;
+  --night-grid: #171d25;
+
+  --dawn-sea: #1b1733;
+  --dawn-land-0: #46425f;
+  --dawn-land-1: #6a5d7e;
+  --dawn-land-2: #554e6e;
+  --dawn-land-3: #38354e;
+  --dawn-hover: #8f7fa3;
+  --dawn-border: #e6d5e4;
+  --dawn-grid: #2a2549;
+
+  --day-sea: #0c2a3c;
+  --day-land-0: #34566a;
+  --day-land-1: #456c80;
+  --day-land-2: #3f6578;
+  --day-land-3: #2a485b;
+  --day-hover: #6895a7;
+  --day-border: #e4f0f4;
+  --day-grid: #173a4f;
+
+  --dusk-sea: #29121b;
+  --dusk-land-0: #5c3b46;
+  --dusk-land-1: #875650;
+  --dusk-land-2: #70484b;
+  --dusk-land-3: #482f3c;
+  --dusk-hover: #a8756a;
+  --dusk-border: #f5d6c6;
+  --dusk-grid: #3a1e29;
 }
 
 *,

@@ -4,7 +4,7 @@ import { ANTHEMS } from './anthems'
 
 // Neither mistake would crash anything: the country would just stay silent and nobody would know why.
 it('every anthem belongs to a country on the map', () => {
-  const ids = new Set(JSON.parse(raw).map((country: { id: string }) => country.id))
+  const ids = new Set(JSON.parse(raw).countries.map((country: { id: string }) => country.id))
   expect(Object.keys(ANTHEMS).filter((id) => !ids.has(id))).toEqual([])
 })
 
